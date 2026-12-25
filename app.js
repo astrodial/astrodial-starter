@@ -86,16 +86,37 @@ async function callApi(path, body) {
 
 /* ---------- longitude extraction (placement only, not calculation) ------ */
 
+// Parses both object shapes returned in full mode ({ sign: 'Libra', deg: 12.3,
+// house: 9, rx: true }) and compact strings returned in free-tier summary mode
+// ("Gemini 23.91 H9", "Mercury": "Gemini 5.3 H9 Rx", asc: "Libra 12.34").
+function parsePosition(entry) {
+  if (!entry) return null;
+  if (typeof entry === 'string') {
+    const m = entry.trim().match(/^([A-Za-z]+)\s+(\d+(?:\.\d+)?)\s*(?:°)?(?:\s+H(\d+))?(?:\s+(Rx|℞))?$/i);
+    if (!m) return null;
+    return {
+      sign: m[1],
+      deg: parseFloat(m[2]),
+      house: m[3] ? Number(m[3]) : null,
+      rx: Boolean(m[4]),
+    };
+  }
+  if (typeof entry === 'object') return entry;
+  return null;
+}
+
 // Accepts the shapes the API returns: { sign: 'Libra', deg: 12.3 } (degree
-// within sign), or an absolute longitude under lon/longitude/deg >= 30.
+// within sign), compact summary strings, or an absolute longitude under
+// lon/longitude/deg >= 30.
 function longitudeOf(entry) {
-  if (!entry || typeof entry !== 'object') return null;
-  if (typeof entry.longitude === 'number') return entry.longitude;
-  if (typeof entry.lon === 'number') return entry.lon;
-  if (typeof entry.deg === 'number') {
-    if (entry.deg >= 30) return entry.deg;
-    const i = SIGNS.indexOf(entry.sign);
-    if (i >= 0) return i * 30 + entry.deg;
+  const p = parsePosition(entry);
+  if (!p) return null;
+  if (typeof p.longitude === 'number') return p.longitude;
+  if (typeof p.lon === 'number') return p.lon;
+  if (typeof p.deg === 'number') {
+    if (p.deg >= 30) return p.deg;
+    const i = SIGNS.indexOf(p.sign);
+    if (i >= 0) return i * 30 + p.deg;
   }
   return null;
 }
@@ -105,19 +126,22 @@ function bodiesFrom(western) {
   const planets = (western && western.planets) || {};
   if (Array.isArray(planets)) {
     for (const p of planets) {
-      const lon = longitudeOf(p);
-      if (lon != null && (p.name || p.body)) out.push({ name: p.name || p.body, lon, raw: p });
+      const raw = parsePosition(p);
+      const lon = longitudeOf(raw);
+      if (lon != null && (p.name || p.body)) out.push({ name: p.name || p.body, lon, raw });
     }
   } else {
     for (const [name, p] of Object.entries(planets)) {
-      const lon = longitudeOf(p);
-      if (lon != null) out.push({ name, lon, raw: p });
+      const raw = parsePosition(p);
+      const lon = longitudeOf(raw);
+      if (lon != null) out.push({ name, lon, raw });
     }
   }
   const extra = (western && western.extra_bodies) || {};
   for (const [name, p] of Object.entries(extra)) {
-    const lon = longitudeOf(p);
-    if (lon != null) out.push({ name, lon, raw: p });
+    const raw = parsePosition(p);
+    const lon = longitudeOf(raw);
+    if (lon != null) out.push({ name, lon, raw });
   }
   return out;
 }
@@ -138,8 +162,8 @@ function angleLongitude(western, names) {
 function drawWheel(western) {
   const bodies = bodiesFrom(western);
   if (!bodies.length) throw new Error('API response contained no planet positions to draw.');
-  const asc = angleLongitude(western, ['ascendant', 'Ascendant']);
-  const mc = angleLongitude(western, ['midheaven', 'Midheaven']);
+  const asc = angleLongitude(western, ['ascendant', 'Ascendant', 'asc']);
+  const mc = angleLongitude(western, ['midheaven', 'Midheaven', 'mc']);
   const cusps = ((western && western.house_cusps) || [])
     .map((c) => ({ house: c.house, lon: longitudeOf(c) }))
     .filter((c) => c.lon != null);
@@ -196,7 +220,7 @@ function drawWheel(western) {
     const sign = b.raw.sign || SIGNS[Math.floor(((b.lon % 360) + 360) % 360 / 30)];
     const deg = typeof b.raw.deg === 'number' && b.raw.deg < 30 ? b.raw.deg : ((b.lon % 30) + 30) % 30;
     const house = b.raw.house != null ? b.raw.house : '';
-    const retro = b.raw.retrograde ? ' ℞' : '';
+    const retro = (b.raw.retrograde || b.raw.rx) ? ' ℞' : '';
     return `<tr><td>${esc(b.name)}${retro}</td><td>${esc(sign)}</td><td>${deg.toFixed(2)}°</td><td>${house}</td></tr>`;
   }).join('');
 
@@ -291,7 +315,15 @@ function drawRanking(data) {
   const items = ranking.slice(0, 10).map((r) => {
     const name = r.city || r.name || '';
     const score = r.score != null ? ` — score ${r.score}` : '';
-    const near = r.nearest_line || r.line ? ` (${r.nearest_line || r.line})` : '';
+    let nearLabel = r.nearest_line || r.line || '';
+    if (!nearLabel && Array.isArray(r.nearest_lines) && r.nearest_lines.length) {
+      const top = r.nearest_lines[0];
+      if (top && typeof top === 'object') {
+        nearLabel = [top.planet || top.body, top.angle || top.line_type || top.line]
+          .filter(Boolean).join(' ');
+      }
+    }
+    const near = nearLabel ? ` (${String(nearLabel).replace(/[&<>"]/g, '')})` : '';
     return `<li>${String(name).replace(/[&<>"]/g, '')}${score}${near}</li>`;
   }).join('');
   $('ranking').innerHTML = `<h3>Top ranked cities (from API)</h3><ol>${items}</ol>`;
