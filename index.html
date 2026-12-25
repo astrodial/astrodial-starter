@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AstroDial Starter — Chart Wheel + Astrocartography Viewer</title>
+  <meta name="description" content="Minimal MIT front-end starter: an SVG natal chart wheel and a MapLibre astrocartography viewer powered by the AstroDial API. No astronomy math included — every position comes from the API.">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>AstroDial Starter</h1>
+    <p>A minimal chart-wheel + astrocartography viewer. This page contains <strong>no astronomy calculations</strong> — it only draws what the <a href="https://astrodial.app?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=v21_launch">AstroDial API</a> returns. Bring your own API key: <a href="https://astrodial.app/free-key?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=v21_launch">get a free key</a> (1,000 calls/month, no credit card).</p>
+  </header>
+
+  <main>
+    <form id="birth-form" autocomplete="off">
+      <label>API key
+        <input id="api-key" type="password" placeholder="ad_free_…" required>
+        <small>Stored only in your browser's localStorage. Birth data is never stored, never put in a URL, and is sent only in the POST body.</small>
+      </label>
+      <label>Birth date
+        <input id="birth-date" type="date" required>
+      </label>
+      <label>Birth time
+        <input id="birth-time" type="time" value="12:00">
+      </label>
+      <label>Birth city
+        <input id="city" type="text" placeholder="Taipei" required>
+      </label>
+      <label>House system
+        <select id="house-system">
+          <option value="whole_sign">Whole Sign</option>
+          <option value="placidus">Placidus</option>
+          <option value="koch">Koch</option>
+          <option value="equal">Equal</option>
+          <option value="campanus">Campanus</option>
+          <option value="regiomontanus">Regiomontanus</option>
+          <option value="porphyry">Porphyry</option>
+          <option value="alcabitus">Alcabitus</option>
+          <option value="solar_sign">Solar Sign</option>
+        </select>
+      </label>
+      <label>ACG theme
+        <select id="theme">
+          <option value="all">All</option>
+          <option value="career">Career</option>
+          <option value="love">Love</option>
+          <option value="home">Home</option>
+          <option value="growth">Growth</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button type="submit" id="btn-chart">Draw chart wheel</button>
+        <button type="button" id="btn-acg">Draw ACG map</button>
+        <button type="button" id="btn-forget">Forget API key</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+
+    <section>
+      <h2>Natal chart wheel</h2>
+      <div id="wheel" aria-label="Natal chart wheel"></div>
+      <div id="planet-table"></div>
+    </section>
+
+    <section>
+      <h2>Astrocartography map</h2>
+      <div id="map"></div>
+      <div id="ranking"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Powered by <a href="https://astrodial.app?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=v21_launch">AstroDial</a> · <a href="https://astrodial.app/free-key?utm_source=github&amp;utm_medium=readme&amp;utm_campaign=v21_launch">Free API key</a> · MIT licensed starter — fork it and build your own.</p>
+  </footer>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
